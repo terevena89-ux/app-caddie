@@ -91,7 +91,7 @@ b { font-weight: 600; }
 
 /* ---------- Listes ---------- */
 .sec { margin: 12px 0 0; padding-top: 5px; border-top: 2px solid var(--rub-aff); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; display: flex; justify-content: space-between; gap: 8px; }
-.contenu > .sec:first-child, .filtre + .sec { margin-top: 4px; }
+.contenu > .sec:first-child, .bloc:first-child > .sec:first-child { margin-top: 4px; }
 .li { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 0; border-top: 1px solid var(--trait); text-align: left; }
 .sec + .li, .contenu > .li:first-child, .filtre + .li { border-top: 0; }
 .li:active { background: var(--appui); }
@@ -200,3 +200,46 @@ b { font-weight: 600; }
 
 /* Couleurs des modules communs (champs-mobile.js, notes-idees.js) */
 .pm-voile, .ni-ecran { --pm-fond: var(--fond); --pm-texte: var(--texte); --pm-discret: var(--discret); --pm-trait: var(--trait); --pm-accent: var(--texte); --pm-champ: var(--champ); --pm-appui: var(--appui); --pm-police: var(--police); }
+
+/* ---------- PC (≥ 1000 px) : colonne de gauche, tableaux, colonnes ---------- */
+@media (max-width: 999.98px) { .pc-seul { display: none !important; } }
+@media (min-width: 1000px) {
+  .appli { max-width: none; display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .onglets { position: sticky; top: 0; grid-column: 1; grid-row: 1 / 4; height: 100vh; max-width: none; margin: 0; flex-direction: column; gap: 2px; padding: 18px 10px; border-top: 0; border-right: 1px solid var(--trait); }
+  .marque { font: 400 30px/1 var(--serif); padding: 6px 10px 20px; }
+  .onglets button { flex: none; flex-direction: row; justify-content: flex-start; gap: 10px; height: 38px; padding: 0 10px; font-size: 14px; border-radius: 0 8px 8px 0; }
+  .onglets button:hover { background: var(--appui); color: var(--texte); }
+  .onglets button[aria-pressed="true"] { background: var(--appui); box-shadow: inset 3px 0 var(--rub-aff); }
+  .onglets .nav-reglages { margin-top: auto; }
+  .tete, .cherche, .contenu { grid-column: 2; }
+  .tete { height: 78px; padding: 0 28px 0 36px; gap: 6px; box-shadow: inset 0 4px var(--rub-aff); }
+  .tete h1 { font-size: 46px; }
+  #btn-chercher, #btn-cherche-fermer, #btn-reglages { display: none; }
+  #btn-ajouter { display: flex; align-items: center; width: auto; gap: 6px; padding: 0 14px 0 10px; border: 1px solid var(--texte); color: var(--texte); font-weight: 600; }
+  .cherche { position: static; width: 340px; margin: 0 36px 10px; }
+  .contenu { padding: 0 36px 48px; }
+  .colonnes { display: grid; gap: 0 44px; align-items: start; }
+  .colonnes.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .colonnes.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .colonnes > .bloc > .sec:first-child { margin-top: 8px; }
+  .li { padding: 8px 6px; }
+  .li:hover { background: var(--appui); }
+  .tot { padding-top: 4px; }
+  .tot big { font-size: 52px; }
+  .comptes { font-size: 13px; }
+  /* Tableaux (Bons, Abonnements) */
+  .tab { width: 100%; border-collapse: collapse; }
+  .contenu > .tab { border-top: 2px solid var(--rub-aff); margin-top: 8px; }
+  .tab th { padding: 7px 14px 6px 0; text-align: left; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--discret); border-bottom: 1px solid var(--trait); white-space: nowrap; }
+  .tab td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--trait); vertical-align: baseline; }
+  .tab th:first-child, .tab td:first-child { padding-left: 6px; }
+  .tab tr[data-fiche] { cursor: pointer; }
+  .tab tr[data-fiche]:hover td { background: var(--appui); }
+  .tab .num { text-align: right; white-space: nowrap; }
+  .tab .nw, .tab th { white-space: nowrap; }
+  .tab .note { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab .val { font-size: 22px; }
+  .tab .code { font-size: 14px; }
+  .pop { max-width: 500px; }
+  .toast { bottom: 24px; }
+}

@@ -1,5 +1,11 @@
 # Caddie — journal des nouveautés
 
+## 0.1.1 — 2026-12-04
+- Version PC (écran de 1000 px et plus) : rubriques dans une colonne à gauche (avec Réglages), recherche toujours visible, bouton « Ajouter » écrit.
+- Accueil en 2 colonnes ; Bons plans et Wishlist en 3 colonnes côte à côte ; Bons et Abonnements en tableaux (clic sur une ligne = fiche).
+- Raccourcis clavier : « / » pour chercher, « N » pour ajouter, Entrée pour ouvrir une ligne, Échap pour fermer.
+- Téléphone : rien ne change.
+
 ## 0.1.0 — 2026-12-04
 - Première version.
 - Accueil : bons qui expirent (14 jours), fins d'offre (essai gratuit ou tarif réduit), envies prioritaires, bons plans du moment.

@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const NOM_APPLI = "app-caddie";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
@@ -334,15 +334,20 @@ function appliquerCouleur() {
   document.documentElement.style.setProperty("--rub", c === ENCRE ? "var(--texte)" : c);
 }
 
+// PC (≥ 1000 px) : colonne de gauche, tableaux, colonnes côte à côte
+const BUREAU = matchMedia("(min-width: 1000px)");
+BUREAU.addEventListener("change", () => dessiner());
+
 function dessiner() {
   appliquerCouleur();
-  $("titre").textContent = RUBRIQUES[onglet];
+  $("titre").textContent = BUREAU.matches && onglet === "accueil" ? "Accueil" : RUBRIQUES[onglet]; // PC : « Caddie » est déjà dans la colonne
   document.querySelectorAll("[data-onglet]").forEach(b => b.setAttribute("aria-pressed", b.dataset.onglet === onglet));
   const surAccueil = onglet === "accueil";
   $("btn-chercher").hidden = surAccueil;
   $("btn-ajouter").hidden = surAccueil;
   $("btn-reglages").hidden = !surAccueil;
   if (surAccueil) $("barre-cherche").hidden = true;
+  else if (BUREAU.matches) $("barre-cherche").hidden = false;
   $("contenu").innerHTML = ECRANS[onglet]();
 }
 
@@ -372,51 +377,58 @@ function lignePlan(p, avecQuand) {
 const tri = (a, b) => a.localeCompare(b, "fr", { sensitivity: "base" });
 const ECRANS = {
   accueil() {
-    let h = "";
+    const blocs = [];
     const bons = [...data.bons.values()].filter(b => b.expire && joursAvant(b.expire) <= 14).sort((a, b) => a.expire.localeCompare(b.expire));
-    if (bons.length) h += sec("Bons qui expirent") + bons.map(ligneBon).join("");
+    if (bons.length) blocs.push(sec("Bons qui expirent") + bons.map(ligneBon).join(""));
     const offres = [...data.abos.values()].filter(a => offreActive(a) && joursAvant(a.offre.fin) <= 45).sort((a, b) => a.offre.fin.localeCompare(b.offre.fin));
-    if (offres.length) h += sec("Fin d’offre") + offres.map(a => {
+    if (offres.length) blocs.push(sec("Fin d’offre") + offres.map(a => {
       const j = joursAvant(a.offre.fin);
       return `<button class="li" type="button" ${ouvre("abos", a.id)}><span class="t"><b>${echapper(a.nom)}</b>
         <span class="sub" style="display:block">${a.offre.prix ? eur(a.offre.prix) : "essai gratuit"} → ${eur(a.prix)} ${FREQS[a.freq].replace("par ", "/ ")}</span></span>
         <span class="dl ${urg(j)}">${j === 0 ? "auj." : j + " j"}<small>${dateCourte(a.offre.fin)}</small></span></button>`;
-    }).join("");
+    }).join(""));
     const envies = [...data.envies.values()].filter(e => e.prio === 3).sort((a, b) => tri(a.nom, b.nom));
-    if (envies.length) h += sec("Envies prioritaires") + envies.map(ligneEnvie).join("");
+    if (envies.length) blocs.push(sec("Envies prioritaires") + envies.map(ligneEnvie).join(""));
     const plans = [...data.plans.values()].map(p => ({ p, o: occurrence(p) })).filter(x => x.o && x.o.dans <= 3).sort((a, b) => a.o.dans - b.o.dans);
-    if (plans.length) h += sec("En ce moment") + plans.map(x => lignePlan(x.p, true)).join("");
-    return h || vide("Rien à surveiller.");
+    if (plans.length) blocs.push(sec("En ce moment") + plans.map(x => lignePlan(x.p, true)).join(""));
+    return blocs.length ? colonnes(blocs, "c2") : vide("Rien à surveiller.");
   },
   bons() {
     const l = [...data.bons.values()].filter(b => cherche(b.magasin, b.valeur, b.condition, b.code, b.note))
       .sort((a, b) => (a.expire || "9999").localeCompare(b.expire || "9999") || tri(a.magasin, b.magasin));
     if (!data.bons.size) return vide("Aucun bon pour l’instant.");
-    return l.length ? l.map(ligneBon).join("") : vide("Aucun résultat.");
+    if (!l.length) return vide("Aucun résultat.");
+    if (!BUREAU.matches) return l.map(ligneBon).join("");
+    return tableau(["Valeur", "Magasin", "Conditions", "Code", "Note", "Expire"], l.map(b => {
+      const j = b.expire ? joursAvant(b.expire) : null;
+      return { col: "bons", id: b.id, cases: [`<span class="val">${echapper(b.valeur)}</span>`, `<b>${echapper(b.magasin)}</b>`,
+        echapper(b.condition), b.code ? `<span class="code">${echapper(b.code)}</span>` : "", `<span class="sub">${echapper(b.note)}</span>`,
+        j == null ? "" : `<span class="${urg(j)}">${j === 0 ? "aujourd’hui" : "dans " + j + " j"}</span> <span class="sub">${dateCourte(b.expire)}</span>`] };
+    }), ["", "", "", "", "note", "num"]);
   },
   plans() {
     const f = filtres.plans;
-    let h = `<div class="filtre">${[["", "Tous"], ["promo", "Promos"], ["cashback", "Cashback"], ["avantage", "Avantages"]]
+    const h = `<div class="filtre">${[["", "Tous"], ["promo", "Promos"], ["cashback", "Cashback"], ["avantage", "Avantages"]]
       .map(([k, v]) => `<button type="button" data-filtre="plans" data-val="${k}" aria-pressed="${f === k}">${v}</button>`).join("")}</div>`;
-    let n = 0;
+    const blocs = [];
     Object.keys(TYPES_PLAN).filter(t => !f || t === f).forEach(t => {
       const l = [...data.plans.values()].filter(p => p.type === t && cherche(p.magasin, p.offre, p.quand, p.note)).sort((a, b) => tri(a.magasin, b.magasin));
-      if (l.length) { h += sec(TYPES_PLAN[t]) + l.map(p => lignePlan(p, false)).join(""); n += l.length; }
+      if (l.length) blocs.push(sec(TYPES_PLAN[t]) + l.map(p => lignePlan(p, false)).join(""));
     });
-    return n ? h : h + vide(data.plans.size ? "Aucun résultat." : "Aucun bon plan pour l’instant.");
+    return blocs.length ? h + colonnes(blocs, "c3") : h + vide(data.plans.size ? "Aucun résultat." : "Aucun bon plan pour l’instant.");
   },
   envies() {
     const f = filtres.envies;
-    let h = `<div class="filtre">${[["", "Tout"], ["moi", "Pour moi"], ["offrir", "À offrir"]]
+    const h = `<div class="filtre">${[["", "Tout"], ["moi", "Pour moi"], ["offrir", "À offrir"]]
       .map(([k, v]) => `<button type="button" data-filtre="envies" data-val="${k}" aria-pressed="${f === k}">${v}</button>`).join("")}</div>`;
-    let n = 0;
+    const blocs = [];
     [3, 2, 1].forEach(pr => {
       const l = [...data.envies.values()].filter(e => e.prio === pr && (!f || (f === "offrir") === e.offrir)
         && cherche(e.nom, e.pour, e.occasion, e.reflexion, e.options.map(x => x.nom + " " + x.magasin).join(" ")))
         .sort((a, b) => tri(a.nom, b.nom));
-      if (l.length) { h += sec(PRIOS[pr] + (pr === 3 ? "s" : pr === 2 ? "s" : "")) + l.map(ligneEnvie).join(""); n += l.length; }
+      if (l.length) blocs.push(sec(PRIOS[pr] + (pr > 1 ? "s" : "")) + l.map(ligneEnvie).join(""));
     });
-    return n ? h : h + vide(data.envies.size ? "Aucun résultat." : "Aucune envie pour l’instant.");
+    return blocs.length ? h + colonnes(blocs, "c3") : h + vide(data.envies.size ? "Aucun résultat." : "Aucune envie pour l’instant.");
   },
   abos() {
     const tous = [...data.abos.values()];
@@ -426,16 +438,29 @@ const ECRANS = {
     tous.forEach(a => { const c = a.compte || "Sans compte"; parCompte[c] = (parCompte[c] || 0) + parMois(a); });
     const l = tous.filter(a => cherche(a.nom, a.compte, a.note)).map(a => ({ a, p: prochaine(a) }))
       .sort((x, y) => (x.p || "9999").localeCompare(y.p || "9999"));
-    return `<div class="tot"><big>${eur(total)}</big><span class="sub">par mois · ${eur(Math.round(total * 12))} par an</span></div>
+    const tete = `<div class="tot"><big>${eur(total)}</big><span class="sub">par mois · ${eur(Math.round(total * 12))} par an</span></div>
       ${Object.keys(parCompte).length > 1 || !parCompte["Sans compte"] ? `<div class="comptes">${Object.entries(parCompte).sort((a, b) => tri(a[0], b[0])).map(([c, v]) => `<span>${echapper(c)} ${eur(v)}</span>`).join("")}</div>` : ""}
-      ${sec("Par échéance")}${l.length ? l.map(({ a, p }) => {
-        const o = offreActive(a);
-        const sous = o ? `<span class="${urg(joursAvant(a.offre.fin))}">${a.offre.prix ? eur(a.offre.prix) + " " + FREQS[a.freq].replace("par ", "/ ") : "Essai gratuit"} jusqu’au ${dateCourte(a.offre.fin)}</span>` : echapper(a.compte);
-        return `<button class="li" type="button" ${ouvre("abos", a.id)}><span class="t"><b>${echapper(a.nom)}</b><span class="sub" style="display:block">${sous || "&nbsp;"}</span></span>
-          <span class="dl">${eur(prixActuel(a))}<small>${o ? "puis " + eur(a.prix) : FREQS[a.freq].replace("par ", "/ ") + (p ? " · " + dateCourte(p) : "")}</small></span></button>`;
-      }).join("") : vide("Aucun résultat.")}`;
+      ${sec("Par échéance")}`;
+    if (!l.length) return tete + vide("Aucun résultat.");
+    const offreTxt = a => `${a.offre.prix ? eur(a.offre.prix) + " " + FREQS[a.freq].replace("par ", "/ ") : "Essai gratuit"} jusqu’au ${dateCourte(a.offre.fin)}`;
+    if (BUREAU.matches) return tete + tableau(["Abonnement", "Compte", "Prix", "Par mois", "Échéance", "Offre en cours"], l.map(({ a, p }) => {
+      const o = offreActive(a);
+      return { col: "abos", id: a.id, cases: [`<b>${echapper(a.nom)}</b>`, echapper(a.compte), `<span class="prix">${eur(prixActuel(a))}</span> <span class="sub">${FREQS[a.freq].replace("par ", "/ ")}</span>`, eur(parMois(a)), p ? dateLongue(p) : "",
+        o ? `<span class="${urg(joursAvant(a.offre.fin))}">${a.offre.prix ? eur(a.offre.prix) : "Gratuit"} jusqu’au ${dateCourte(a.offre.fin)}</span> <span class="sub">→ ${eur(a.prix)}</span>` : ""] };
+    }), ["nw", "nw", "num", "num", "nw", "nw"]);
+    return tete + l.map(({ a, p }) => {
+      const o = offreActive(a);
+      const sous = o ? `<span class="${urg(joursAvant(a.offre.fin))}">${offreTxt(a)}</span>` : echapper(a.compte);
+      return `<button class="li" type="button" ${ouvre("abos", a.id)}><span class="t"><b>${echapper(a.nom)}</b><span class="sub" style="display:block">${sous || "&nbsp;"}</span></span>
+        <span class="dl">${eur(prixActuel(a))}<small>${o ? "puis " + eur(a.prix) : FREQS[a.freq].replace("par ", "/ ") + (p ? " · " + dateCourte(p) : "")}</small></span></button>`;
+    }).join("");
   }
 };
+// Blocs (sections) : les uns sous les autres sur le tel, en colonnes sur PC
+const colonnes = (blocs, cls) => `<div class="colonnes ${cls}">${blocs.map(b => `<div class="bloc">${b}</div>`).join("")}</div>`;
+// Tableau PC : une ligne = un élément, clic = fiche
+const tableau = (entetes, lignes, cls) => `<table class="tab"><thead><tr>${entetes.map((e, i) => `<th class="${cls[i]}">${e}</th>`).join("")}</tr></thead>
+  <tbody>${lignes.map(l => `<tr ${ouvre(l.col, l.id)} tabindex="0">${l.cases.map((c, i) => `<td class="${cls[i]}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 
 // ---------- Couches (pop-up, écrans) et bouton Retour d'Android ----------
 // Chaque couche ouverte ajoute une étape à l'historique : le geste Retour la ferme.
@@ -810,7 +835,7 @@ async function importer(fichier) {
 
 // ---------- 9. Clics ----------
 document.addEventListener("click", e => {
-  const c = e.target.closest("button, a");
+  const c = e.target.closest("button, a, tr[data-fiche]");
   if (!c) { if (!e.target.closest(".menu")) fermerMenu(); return; }
   const d = c.dataset;
   if (d.action !== "menu" && !c.closest(".menu")) fermerMenu();
@@ -896,6 +921,11 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && pile.length) { e.preventDefault(); depiler(); }
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && couche && couche.type === "form") validerFormulaire();
   if (e.key === "Enter" && e.target.closest("#formulaire") && e.target.tagName === "INPUT") e.preventDefault();
+  // PC : Entrée ouvre la ligne de tableau ; « / » cherche ; « N » ajoute
+  if (e.key === "Enter" && e.target.matches("tr[data-fiche]")) ouvrirFiche(e.target.dataset.fiche, e.target.dataset.id);
+  if (pile.length || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select") || onglet === "accueil") return;
+  if (e.key === "/") { e.preventDefault(); $("barre-cherche").hidden = false; $("recherche").focus(); }
+  if (e.key === "n" || e.key === "N") { e.preventDefault(); ouvrirFormulaire(onglet, null); }
 });
 
 // Pop-up et clavier : le voile suit la partie visible de l'écran

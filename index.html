@@ -47,7 +47,7 @@
   <header class="tete">
     <h1 id="titre">Caddie</h1>
     <button class="bi" type="button" id="btn-chercher" aria-label="Rechercher"><svg class="ic"><use href="#i-chercher"/></svg></button>
-    <button class="bi" type="button" id="btn-ajouter" aria-label="Ajouter"><svg class="ic"><use href="#i-plus"/></svg></button>
+    <button class="bi" type="button" id="btn-ajouter" aria-label="Ajouter"><svg class="ic"><use href="#i-plus"/></svg><span class="pc-seul">Ajouter</span></button>
     <button class="bi" type="button" data-ouvrir="reglages" id="btn-reglages" aria-label="Réglages"><svg class="ic"><use href="#i-reglages"/></svg></button>
   </header>
   <div class="cherche" id="barre-cherche" hidden>
@@ -57,11 +57,13 @@
   </div>
   <main class="contenu" id="contenu"></main>
   <nav class="onglets" id="onglets">
+    <div class="marque pc-seul">Caddie</div>
     <button type="button" data-onglet="accueil"><svg class="ic"><use href="#i-accueil"/></svg>Accueil</button>
     <button type="button" data-onglet="bons"><svg class="ic"><use href="#i-ticket"/></svg>Bons</button>
     <button type="button" data-onglet="plans"><svg class="ic"><use href="#i-etiquette"/></svg>Bons plans</button>
     <button type="button" data-onglet="envies"><svg class="ic"><use href="#i-coeur"/></svg>Wishlist</button>
     <button type="button" data-onglet="abos"><svg class="ic"><use href="#i-abo"/></svg>Abos</button>
+    <button type="button" class="pc-seul nav-reglages" data-ouvrir="reglages"><svg class="ic"><use href="#i-reglages"/></svg>Réglages</button>
   </nav>
 </div>
 
