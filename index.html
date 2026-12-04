@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+  <title>Caddie</title>
+  <meta name="description" content="Bons de réduction, bons plans, wishlist et abonnements.">
+  <meta name="theme-color" content="#ffffff">
+  <script>
+    // Thème appliqué avant l'affichage (pas de flash blanc). Auto = suit le PC / tel.
+    (function () {
+      var r = {};
+      try { r = JSON.parse(localStorage.getItem("caddie-reglages")) || {}; } catch (e) {}
+      var choix = r.theme || "auto";
+      var sombreTel = matchMedia("(prefers-color-scheme: dark)");
+      function appliquer() {
+        var theme = choix === "auto" ? (sombreTel.matches ? "sombre" : "clair") : choix;
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === "sombre" ? "#171c24" : "#ffffff";
+      }
+      appliquer();
+      sombreTel.addEventListener("change", appliquer);
+      window.appliquerTheme = function (nouveau) { choix = nouveau; appliquer(); };
+      if (r.animations === "simples") document.documentElement.classList.add("anim-simples");
+    })();
+  </script>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icones/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ CONNEXION ============ -->
+<section id="ecran-connexion" class="connexion" hidden>
+  <img src="icones/icone.svg" alt="" width="72" height="72">
+  <h1>Caddie</h1>
+  <button id="btn-connexion" class="btn plein" type="button">Se connecter avec Google</button>
+  <p id="connexion-erreur" class="erreur" hidden></p>
+</section>
+
+<!-- ============ APPLI ============ -->
+<div id="appli" class="appli" hidden>
+  <header class="tete">
+    <h1 id="titre">Caddie</h1>
+    <button class="bi" type="button" id="btn-chercher" aria-label="Rechercher"><svg class="ic"><use href="#i-chercher"/></svg></button>
+    <button class="bi" type="button" id="btn-ajouter" aria-label="Ajouter"><svg class="ic"><use href="#i-plus"/></svg></button>
+    <button class="bi" type="button" data-ouvrir="reglages" id="btn-reglages" aria-label="Réglages"><svg class="ic"><use href="#i-reglages"/></svg></button>
+  </header>
+  <div class="cherche" id="barre-cherche" hidden>
+    <svg class="ic"><use href="#i-chercher"/></svg>
+    <input id="recherche" type="search" placeholder="Rechercher" aria-label="Rechercher">
+    <button class="bi petit" type="button" id="btn-cherche-fermer" aria-label="Fermer la recherche"><svg class="ic"><use href="#i-fermer"/></svg></button>
+  </div>
+  <main class="contenu" id="contenu"></main>
+  <nav class="onglets" id="onglets">
+    <button type="button" data-onglet="accueil"><svg class="ic"><use href="#i-accueil"/></svg>Accueil</button>
+    <button type="button" data-onglet="bons"><svg class="ic"><use href="#i-ticket"/></svg>Bons</button>
+    <button type="button" data-onglet="plans"><svg class="ic"><use href="#i-etiquette"/></svg>Bons plans</button>
+    <button type="button" data-onglet="envies"><svg class="ic"><use href="#i-coeur"/></svg>Wishlist</button>
+    <button type="button" data-onglet="abos"><svg class="ic"><use href="#i-abo"/></svg>Abos</button>
+  </nav>
+</div>
+
+<!-- ============ POP-UP : fiche / Modifier ============ -->
+<div class="voile" id="voile" hidden><div class="pop" id="pop" role="dialog" aria-modal="true"></div></div>
+
+<!-- ============ RÉGLAGES ============ -->
+<section class="ecran-plein" id="ecran-reglages" hidden>
+  <header class="plein-tete">
+    <button class="bi" type="button" data-fermer aria-label="Retour"><svg class="ic"><use href="#i-retour"/></svg></button>
+    <h2>Réglages</h2>
+  </header>
+  <div class="plein-corps">
+    <div class="groupe">
+      <button class="rangee" type="button" data-ouvrir="theme"><span>Thème</span><span class="valeur" id="val-theme"></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+      <button class="rangee" type="button" data-ouvrir="couleurs"><span>Couleurs des rubriques</span><span class="pastilles" id="val-couleurs"></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+      <div class="rangee"><span>Animations</span>
+        <div class="seg" role="group" aria-label="Animations">
+          <button type="button" data-anim="completes">Complètes</button>
+          <button type="button" data-anim="simples">Simples</button>
+        </div>
+      </div>
+    </div>
+    <div class="groupe">
+      <button class="rangee" type="button" data-ouvrir="comptes"><span>Comptes de paiement</span><span class="valeur" id="val-comptes"></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+    </div>
+    <div class="groupe-titre">Excel</div>
+    <div class="groupe">
+      <div class="rangee rangee-boutons">
+        <button class="btn" type="button" id="btn-export">Exporter</button>
+        <button class="btn" type="button" id="btn-import">Importer</button>
+        <input type="file" id="fichier-import" accept=".xlsx" hidden>
+      </div>
+    </div>
+    <div class="groupe">
+      <button class="rangee" type="button" data-ouvrir="notes"><span>Notes</span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+    </div>
+    <div class="groupe-titre">Compte</div>
+    <div class="groupe">
+      <div class="rangee"><span id="compte-info"></span></div>
+      <div class="rangee"><span>Synchro</span><span class="synchro" id="synchro"><i></i><span></span></span></div>
+      <div class="rangee"><span>Version</span><span class="valeur" id="version"></span></div>
+      <button class="rangee rangee-danger" type="button" id="btn-deconnexion"><span>Se déconnecter</span></button>
+    </div>
+  </div>
+</section>
+
+<section class="ecran-plein" id="ecran-theme" hidden>
+  <header class="plein-tete">
+    <button class="bi" type="button" data-fermer aria-label="Retour"><svg class="ic"><use href="#i-retour"/></svg></button>
+    <h2>Thème</h2>
+  </header>
+  <div class="plein-corps">
+    <div class="groupe">
+      <button class="rangee" type="button" data-theme-choix="auto"><span>Auto</span><svg class="ic coche"><use href="#i-coche"/></svg></button>
+      <button class="rangee" type="button" data-theme-choix="clair"><span>Clair</span><svg class="ic coche"><use href="#i-coche"/></svg></button>
+      <button class="rangee" type="button" data-theme-choix="sombre"><span>Sombre</span><svg class="ic coche"><use href="#i-coche"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section class="ecran-plein" id="ecran-couleurs" hidden>
+  <header class="plein-tete">
+    <button class="bi" type="button" data-fermer aria-label="Retour"><svg class="ic"><use href="#i-retour"/></svg></button>
+    <h2>Couleurs des rubriques</h2>
+  </header>
+  <div class="plein-corps" id="liste-couleurs"></div>
+</section>
+
+<section class="ecran-plein" id="ecran-comptes" hidden>
+  <header class="plein-tete">
+    <button class="bi" type="button" data-fermer aria-label="Retour"><svg class="ic"><use href="#i-retour"/></svg></button>
+    <h2>Comptes de paiement</h2>
+  </header>
+  <div class="plein-corps">
+    <div class="groupe" id="liste-comptes"></div>
+    <form class="ajout-compte" id="form-compte">
+      <input id="nouveau-compte" placeholder="Nouveau compte (ex. Compte perso)" aria-label="Nouveau compte">
+      <button class="btn" type="submit">Ajouter</button>
+    </form>
+  </div>
+</section>
+
+<!-- Message « … supprimé — Annuler » -->
+<div class="toast" id="toast" hidden><span id="toast-texte"></span><button type="button" id="toast-btn"></button></div>
+
+<!-- Icônes au trait fin -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-accueil" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2.5"/></symbol>
+  <symbol id="i-etiquette" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></symbol>
+  <symbol id="i-coeur" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+  <symbol id="i-abo" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chercher" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-reglages" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-fermer" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus-actions" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-lien" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-balance" viewBox="0 0 24 24"><path d="M12 4v16M5 20h14M4 8h16"/><path d="M7 8l-3 6a3 3 0 0 0 6 0zM17 8l-3 6a3 3 0 0 0 6 0z"/></symbol>
+  <symbol id="i-coche" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-disquette" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-copier" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-retour" viewBox="0 0 24 24"><path d="M5 12h14M5 12l6 6M5 12l6-6"/></symbol>
+  <symbol id="i-corbeille" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+</svg>
+
+<script src="champs-mobile.js"></script>
+<script src="notes-idees.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
