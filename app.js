@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 const NOM_APPLI = "app-caddie";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
@@ -49,7 +49,7 @@ const ENCRE = "#111111";
 const NUANCIER = [ENCRE, "#9A5B12", "#A4442F", "#A23E6A", "#6E3A63", "#5B4A9E", "#2F5592", "#1E6A78", "#2E6B4C", "#6B7322", "#4A5260"];
 const COULEURS_DEF = { accueil: ENCRE, bons: "#9A5B12", plans: "#2E6B4C", envies: "#2F5592", abos: "#6E3A63" };
 
-let reglages = { theme: "auto", animations: "completes", onglet: "accueil", couleurs: { ...COULEURS_DEF } };
+let reglages = { theme: "auto", animations: "completes", onglet: "accueil", demarrage: "derniere", alerteBons: 14, rappelAbos: 3, totalAbos: "mois", couleurs: { ...COULEURS_DEF } };
 try {
   const r = JSON.parse(localStorage.getItem("caddie-reglages")) || {};
   reglages = { ...reglages, ...r, couleurs: { ...COULEURS_DEF, ...(r.couleurs || {}) } };
@@ -66,6 +66,7 @@ const COLS = ["bons", "plans", "envies", "abos"];
 const data = { bons: new Map(), plans: new Map(), envies: new Map(), abos: new Map() };
 let comptes = [];
 let idees = "";
+let texteCompte = "";   // Réglages › Compte
 let db = null, auth = null, refDonnees = null;
 const refsCol = {};
 let metaSynchro = null;
@@ -150,7 +151,7 @@ function demarrerFirebase() {
   onAuthStateChanged(auth, user => {
     if (!user) { $("ecran-connexion").hidden = false; $("appli").hidden = true; return; }
     $("ecran-connexion").hidden = true; $("appli").hidden = false;
-    $("compte-info").textContent = `Connecté : ${user.displayName || user.email}`;
+    texteCompte = `Connecté : ${user.displayName || user.email}`;
     refDonnees = doc(db, "users", user.uid, NOM_APPLI, "donnees");
     COLS.forEach(col => {
       refsCol[col] = collection(refDonnees, col);
@@ -182,7 +183,7 @@ function demarrerDemo() {
   comptes = d.comptes || [];
   idees = d.idees || "";
   $("ecran-connexion").hidden = true; $("appli").hidden = false;
-  $("compte-info").textContent = "Mode démo : données gardées sur cet appareil.";
+  texteCompte = "Mode démo : données gardées sur cet appareil.";
   majSynchro(null);
   retirerExpires();
   dessiner();
@@ -324,7 +325,8 @@ const prixOptions = e => e.options.map(x => x.prix).filter(x => x != null);
 const meilleurPrix = e => { const p = prixOptions(e); return p.length ? Math.min(...p) : null; };
 
 // ---------- 4. Écrans ----------
-let onglet = RUBRIQUES[reglages.onglet] ? reglages.onglet : "accueil";
+// Rubrique au démarrage : celle réglée, sinon la dernière ouverte
+let onglet = RUBRIQUES[reglages.demarrage] ? reglages.demarrage : RUBRIQUES[reglages.onglet] ? reglages.onglet : "accueil";
 let recherche = "";
 const filtres = { plans: "", envies: "" };
 
@@ -378,7 +380,7 @@ const tri = (a, b) => a.localeCompare(b, "fr", { sensitivity: "base" });
 const ECRANS = {
   accueil() {
     const blocs = [];
-    const bons = [...data.bons.values()].filter(b => b.expire && joursAvant(b.expire) <= 14).sort((a, b) => a.expire.localeCompare(b.expire));
+    const bons = [...data.bons.values()].filter(b => b.expire && joursAvant(b.expire) <= reglages.alerteBons).sort((a, b) => a.expire.localeCompare(b.expire));
     if (bons.length) blocs.push(sec("Bons qui expirent") + bons.map(ligneBon).join(""));
     const offres = [...data.abos.values()].filter(a => offreActive(a) && joursAvant(a.offre.fin) <= 45).sort((a, b) => a.offre.fin.localeCompare(b.offre.fin));
     if (offres.length) blocs.push(sec("Fin d’offre") + offres.map(a => {
@@ -386,6 +388,15 @@ const ECRANS = {
       return `<button class="li" type="button" ${ouvre("abos", a.id)}><span class="t"><b>${echapper(a.nom)}</b>
         <span class="sub" style="display:block">${a.offre.prix ? eur(a.offre.prix) : "essai gratuit"} → ${eur(a.prix)} ${FREQS[a.freq].replace("par ", "/ ")}</span></span>
         <span class="dl ${urg(j)}">${j === 0 ? "auj." : j + " j"}<small>${dateCourte(a.offre.fin)}</small></span></button>`;
+    }).join(""));
+    // Réglage « Rappel abonnement » : échéances proches (0 = jamais)
+    const echeances = reglages.rappelAbos ? [...data.abos.values()].map(a => ({ a, p: prochaine(a) }))
+      .filter(x => x.p && joursAvant(x.p) <= reglages.rappelAbos).sort((x, y) => x.p.localeCompare(y.p)) : [];
+    if (echeances.length) blocs.push(sec("Échéances") + echeances.map(({ a, p }) => {
+      const j = joursAvant(p);
+      return `<button class="li" type="button" ${ouvre("abos", a.id)}><span class="t"><b>${echapper(a.nom)}</b>
+        <span class="sub" style="display:block">${eur(prixActuel(a))} ${FREQS[a.freq].replace("par ", "/ ")}${a.compte ? " · " + echapper(a.compte) : ""}</span></span>
+        <span class="dl ${urg(j)}">${j === 0 ? "auj." : j + " j"}<small>${dateCourte(p)}</small></span></button>`;
     }).join(""));
     const envies = [...data.envies.values()].filter(e => e.prio === 3).sort((a, b) => tri(a.nom, b.nom));
     if (envies.length) blocs.push(sec("Envies prioritaires") + envies.map(ligneEnvie).join(""));
@@ -438,7 +449,9 @@ const ECRANS = {
     tous.forEach(a => { const c = a.compte || "Sans compte"; parCompte[c] = (parCompte[c] || 0) + parMois(a); });
     const l = tous.filter(a => cherche(a.nom, a.compte, a.note)).map(a => ({ a, p: prochaine(a) }))
       .sort((x, y) => (x.p || "9999").localeCompare(y.p || "9999"));
-    const tete = `<div class="tot"><big>${eur(total)}</big><span class="sub">par mois · ${eur(Math.round(total * 12))} par an</span></div>
+    // Réglage « Total abonnements » : par mois ou par an en gros
+    const tot = reglages.totalAbos === "an" ? `${eur(Math.round(total * 12))}</big><span class="sub">par an · ${eur(total)} par mois` : `${eur(total)}</big><span class="sub">par mois · ${eur(Math.round(total * 12))} par an`;
+    const tete = `<div class="tot"><big>${tot}</span></div>
       ${Object.keys(parCompte).length > 1 || !parCompte["Sans compte"] ? `<div class="comptes">${Object.entries(parCompte).sort((a, b) => tri(a[0], b[0])).map(([c, v]) => `<span>${echapper(c)} ${eur(v)}</span>`).join("")}</div>` : ""}
       ${sec("Par échéance")}`;
     if (!l.length) return tete + vide("Aucun résultat.");
@@ -692,12 +705,40 @@ function ouvrirEcran(id) {
   empiler(() => { e.hidden = true; });
   majReglages();
 }
+// Écran dessiné par reglages-communs.js (même ordre partout), avec les classes de Caddie
+ReglagesCommuns.init({
+  appli: NOM_APPLI, nom: "Caddie", version: VERSION,
+  classes: { titre: "groupe-titre", groupe: "groupe", ligne: "rangee", valeur: "valeur", segments: "seg",
+    boutons: "rangee rangee-boutons", bouton: "btn", tete: "plein-tete", teteTitre: "", retour: "bi", corps: "plein-corps", panneau: "" },
+  icone: nom => nom === "chevron" ? ic("chevron", "ic chevron") : "",
+  theme: { lire: () => reglages.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
+  notes: () => NotesIdees.ouvrir(idees, enregistrerIdees),
+  excel: { exporter, importer: () => $("fichier-import").click() },
+  compte: { info: () => texteCompte, synchro: $("bloc-synchro"), deconnecter: MODE_DEMO ? null : () => { if (auth) signOut(auth); depiler(); } },
+  reinit: { cles: ["caddie-reglages"] },
+  pret: () => MODE_DEMO || !!refDonnees,
+  apres: () => majSynchro()
+});
+const regl = (cle, apres = dessiner) => ({ lire: () => reglages[cle], changer: v => { changerReglage(cle, v); apres(); } });
+function dessinerReglages() {
+  ReglagesCommuns.dessiner($("reglages-communs"), {
+    avant: [{ titre: "Caddie", lignes: [
+      { nom: "Au démarrage", liste: [["derniere", "Dernière ouverte"], ...Object.entries(NOMS_RUB)], ...regl("demarrage", () => {}) },
+      { nom: "Alerte bons", nombre: { min: 1, max: 90, unite: "j avant" }, ...regl("alerteBons") },
+      { nom: "Rappel abonnement", nombre: { min: 0, max: 60, unite: "j avant" }, ...regl("rappelAbos") },
+      { nom: "Total abonnements", choix: [["mois", "Par mois"], ["an", "Par an"]], ...regl("totalAbos") },
+      { nom: "Comptes de paiement", valeur: comptes.length ? String(comptes.length) : "", ouvrir: () => ouvrirEcran("ecran-comptes") }
+    ] }],
+    affichage: [
+      { element: $("bloc-couleurs") },
+      { nom: "Animations", choix: [["completes", "Complètes"], ["simples", "Simples"]],
+        ...regl("animations", () => document.documentElement.classList.toggle("anim-simples", reglages.animations === "simples")) }
+    ]
+  });
+}
 function majReglages() {
-  $("val-theme").textContent = { auto: "Auto", clair: "Clair", sombre: "Sombre" }[reglages.theme];
-  document.querySelectorAll("[data-theme-choix]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeChoix === reglages.theme));
-  document.querySelectorAll("[data-anim]").forEach(b => b.setAttribute("aria-pressed", b.dataset.anim === reglages.animations));
+  if (!$("reglages-communs").contains(document.activeElement)) dessinerReglages();   // pas pendant une saisie
   $("val-couleurs").innerHTML = Object.keys(RUBRIQUES).map(k => `<i style="background:${reglages.couleurs[k]}"></i>`).join("");
-  $("val-comptes").textContent = comptes.length || "";
   $("liste-couleurs").innerHTML = Object.keys(RUBRIQUES).map(k => `<div class="nom-rub">${NOMS_RUB[k]}</div>
     <div class="nuancier">${NUANCIER.map(c => `<button type="button" data-couleur-rub="${k}" data-c="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${reglages.couleurs[k] === c}"></button>`).join("")}</div>`).join("");
   $("liste-comptes").innerHTML = comptes.length ? comptes.map((c, i) => `<div class="rangee"><span>${echapper(c)}</span>
@@ -754,7 +795,8 @@ async function exporter() {
       ["note", "reflexion"].forEach(n => { if (f.cols.some(c => c.key === n)) ws.getColumn(n).eachCell((c, i) => { if (i > 1) c.alignment = { vertical: "top", wrapText: true }; }); });
     });
     await telechargerClasseur(classeur, NOM_APPLI);
-  } catch (e) { console.error(e); toast("Export impossible : " + e.message); }
+    return true;
+  } catch (e) { console.error(e); toast("Export impossible : " + e.message); return false; }
 }
 
 // Lecture « brute » : garde les vraies dates et les liens
@@ -851,13 +893,10 @@ document.addEventListener("click", e => {
   if (c.id === "btn-cherche-fermer") { recherche = ""; $("recherche").value = ""; $("barre-cherche").hidden = true; dessiner(); return; }
 
   if (d.ouvrir === "reglages") return ouvrirEcran("ecran-reglages");
-  if (d.ouvrir === "theme") return ouvrirEcran("ecran-theme");
   if (d.ouvrir === "couleurs") return ouvrirEcran("ecran-couleurs");
   if (d.ouvrir === "comptes") return ouvrirEcran("ecran-comptes");
   if (d.ouvrir === "notes") { NotesIdees.ouvrir(idees, enregistrerIdees); return; }
   if (c.hasAttribute("data-fermer")) return depiler();
-  if (d.themeChoix) { changerReglage("theme", d.themeChoix); window.appliquerTheme(d.themeChoix); majReglages(); return; }
-  if (d.anim) { changerReglage("animations", d.anim); document.documentElement.classList.toggle("anim-simples", d.anim === "simples"); majReglages(); return; }
   if (d.couleurRub) { reglages.couleurs[d.couleurRub] = d.c; changerReglage("couleurs", reglages.couleurs); majReglages(); dessiner(); return; }
   if (d.retirerCompte !== undefined) {
     const nom = comptes[Number(d.retirerCompte)];
@@ -907,9 +946,6 @@ document.addEventListener("change", e => {
 $("voile").addEventListener("click", e => { if (e.target === $("voile")) depiler(); });
 $("recherche").addEventListener("input", e => { recherche = e.target.value; dessiner(); });
 $("btn-connexion").addEventListener("click", seConnecter);
-$("btn-deconnexion").addEventListener("click", () => { if (auth) signOut(auth); depiler(); });
-$("btn-export").addEventListener("click", exporter);
-$("btn-import").addEventListener("click", () => $("fichier-import").click());
 $("fichier-import").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(f); });
 $("form-compte").addEventListener("submit", e => {
   e.preventDefault();
@@ -957,5 +993,4 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   });
 }
 
-$("version").textContent = VERSION;
 if (MODE_DEMO) demarrerDemo(); else demarrerFirebase();

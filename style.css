@@ -199,7 +199,8 @@ b { font-weight: 600; }
 .toast button { font-weight: 600; padding: 2px 6px; }
 
 /* Couleurs des modules communs (champs-mobile.js, notes-idees.js) */
-.pm-voile, .ni-ecran { --pm-fond: var(--fond); --pm-texte: var(--texte); --pm-discret: var(--discret); --pm-trait: var(--trait); --pm-accent: var(--texte); --pm-champ: var(--champ); --pm-appui: var(--appui); --pm-police: var(--police); }
+.pm-voile, .ni-ecran, .rc-zone, .rc-ecran, .rc-bulle { --pm-fond: var(--fond); --pm-texte: var(--texte); --pm-discret: var(--discret); --pm-trait: var(--trait); --pm-accent: var(--texte); --pm-champ: var(--champ); --pm-appui: var(--appui); --pm-police: var(--police); --rc-fond: var(--fond); --rc-danger: var(--rouge); }
+h2.groupe-titre { margin: 0; display: flex; justify-content: space-between; }
 
 /* ---------- PC (≥ 1000 px) : colonne de gauche, tableaux, colonnes ---------- */
 @media (max-width: 999.98px) { .pc-seul { display: none !important; } }

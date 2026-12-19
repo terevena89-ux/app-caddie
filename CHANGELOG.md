@@ -1,5 +1,12 @@
 # Caddie — journal des nouveautés
 
+## 0.1.2 — 2026-12-18
+- Réglages dans l’ordre commun à toutes mes applis : Caddie, puis Affichage › Données › Compte › À propos.
+- Caddie : rubrique au démarrage, alerte des bons qui expirent (X jours avant), rappel des échéances d’abonnement sur l’accueil (X jours avant, 0 = jamais), total des abonnements par mois ou par an.
+- Données : rappel de sauvegarde Excel (Jamais / 2 sem. / 1 mois) avec la date de la dernière sauvegarde.
+- À propos : version, Nouveautés (ce journal), Réinitialiser cet appareil.
+- Touche retour d’Android : ferme aussi les Notes et les écrans Thème / Nouveautés.
+
 ## 0.1.1 — 2026-12-04
 - Version PC (écran de 1000 px et plus) : rubriques dans une colonne à gauche (avec Réglages), recherche toujours visible, bouton « Ajouter » écrit.
 - Accueil en 2 colonnes ; Bons plans et Wishlist en 3 colonnes côte à côte ; Bons et Abonnements en tableaux (clic sur une ligne = fiche).
