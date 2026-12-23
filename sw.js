@@ -1,6 +1,6 @@
 // Service worker : garde une copie des fichiers pour ouvrir l'appli sans réseau.
 // À CHAQUE NOUVELLE VERSION : changer le numéro ci-dessous.
-const CACHE = "caddie-v0.1.2";
+const CACHE = "caddie-v0.1.3";
 
 const FICHIERS = [
   "./", "index.html", "style.css", "app.js", "champs-mobile.js", "garde-fiche.js", "notes-idees.js", "reglages-communs.js", "CHANGELOG.md",

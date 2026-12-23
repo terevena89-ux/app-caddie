@@ -1,5 +1,8 @@
 # Caddie — journal des nouveautés
 
+## 0.1.3 — 2026-12-23
+- Corrigé : les comptes de paiement et les notes pouvaient être remplacés s’ils étaient modifiés avant d’être reçus. L’appli attend maintenant de les avoir.
+
 ## 0.1.2 — 2026-12-18
 - Réglages dans l’ordre commun à toutes mes applis : Caddie, puis Affichage › Données › Compte › À propos.
 - Caddie : rubrique au démarrage, alerte des bons qui expirent (X jours avant), rappel des échéances d’abonnement sur l’accueil (X jours avant, 0 = jamais), total des abonnements par mois ou par an.

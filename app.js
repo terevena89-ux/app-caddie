@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 const NOM_APPLI = "app-caddie";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
@@ -132,7 +132,15 @@ function supprimer(col, id) {
   dessiner();
 }
 
+// Document « donnees » reçu ? Avant, notes et comptes sont vides : les enregistrer remplacerait les vrais
+let donneesRecues = false;
+function peutEcrire() {
+  if (MODE_DEMO || donneesRecues) return true;
+  toast(navigator.onLine ? "Chargement : réessaie dans un instant" : "Hors ligne : attends le réseau pour modifier");
+  return false;
+}
 function enregistrerDonnees(champs) {
+  if (!peutEcrire()) return;
   if (MODE_DEMO) sauverDemo();
   else setDoc(refDonnees, champs, { merge: true }).catch(erreurEcriture);
 }
@@ -165,8 +173,13 @@ function demarrerFirebase() {
         if (couche && couche.type === "fiche") rafraichirFiche();
       });
     });
-    onSnapshot(refDonnees, snap => {
-      const d = snap.exists() ? snap.data() : {};
+    // metadata : sans elle, « absent du cache » puis « absent du serveur » ne donne qu'un appel (donneesRecues resterait faux)
+    let texteLu = null;
+    onSnapshot(refDonnees, { includeMetadataChanges: true }, snap => {
+      if (snap.exists() || !snap.metadata.fromCache) donneesRecues = true;
+      const d = snap.exists() ? snap.data() : {}, texte = JSON.stringify(d);
+      if (texte === texteLu) return;   // simple accusé de réception : ne pas redessiner les Réglages
+      texteLu = texte;
       idees = d.idees || "";
       comptes = Array.isArray(d.comptes) ? d.comptes.map(String) : [];
       NotesIdees.maj(idees);
@@ -712,7 +725,7 @@ ReglagesCommuns.init({
     boutons: "rangee rangee-boutons", bouton: "btn", tete: "plein-tete", teteTitre: "", retour: "bi", corps: "plein-corps", panneau: "" },
   icone: nom => nom === "chevron" ? ic("chevron", "ic chevron") : "",
   theme: { lire: () => reglages.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
-  notes: () => NotesIdees.ouvrir(idees, enregistrerIdees),
+  notes: () => { if (peutEcrire()) NotesIdees.ouvrir(idees, enregistrerIdees); },
   excel: { exporter, importer: () => $("fichier-import").click() },
   compte: { info: () => texteCompte, synchro: $("bloc-synchro"), deconnecter: MODE_DEMO ? null : () => { if (auth) signOut(auth); depiler(); } },
   reinit: { cles: ["caddie-reglages"] },
@@ -829,6 +842,7 @@ function lignesDe(classeur, nom) {
 }
 
 async function importer(fichier) {
+  if (!peutEcrire()) return;
   try {
     const cl = await lireClasseur(fichier);
     const g = (o, h) => o[simple(h)] || "";
@@ -895,10 +909,11 @@ document.addEventListener("click", e => {
   if (d.ouvrir === "reglages") return ouvrirEcran("ecran-reglages");
   if (d.ouvrir === "couleurs") return ouvrirEcran("ecran-couleurs");
   if (d.ouvrir === "comptes") return ouvrirEcran("ecran-comptes");
-  if (d.ouvrir === "notes") { NotesIdees.ouvrir(idees, enregistrerIdees); return; }
+  if (d.ouvrir === "notes") { if (peutEcrire()) NotesIdees.ouvrir(idees, enregistrerIdees); return; }
   if (c.hasAttribute("data-fermer")) return depiler();
   if (d.couleurRub) { reglages.couleurs[d.couleurRub] = d.c; changerReglage("couleurs", reglages.couleurs); majReglages(); dessiner(); return; }
   if (d.retirerCompte !== undefined) {
+    if (!peutEcrire()) return;
     const nom = comptes[Number(d.retirerCompte)];
     comptes.splice(Number(d.retirerCompte), 1); enregistrerComptes(); majReglages();
     toast("Compte retiré", "Annuler", () => { comptes.push(nom); enregistrerComptes(); majReglages(); });
@@ -949,6 +964,7 @@ $("btn-connexion").addEventListener("click", seConnecter);
 $("fichier-import").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(f); });
 $("form-compte").addEventListener("submit", e => {
   e.preventDefault();
+  if (!peutEcrire()) return;
   const nom = $("nouveau-compte").value.trim();
   if (nom && !comptes.includes(nom)) { comptes.push(nom); enregistrerComptes(); }
   $("nouveau-compte").value = ""; majReglages();
