@@ -1,5 +1,10 @@
 # Caddie — journal des nouveautés
 
+## 0.1.4 — 2026-12-26
+- Corrigé : l’appli ne s’ouvrait plus sans réseau après la mise à jour d’une autre appli. Chacune ne supprime plus que ses propres anciennes copies.
+- Une mise à jour ne supprime plus la copie de Firebase, nécessaire pour s’ouvrir hors ligne.
+- Réseau faible : l’appli s’ouvre sur sa copie de secours au bout de 3 s.
+
 ## 0.1.3 — 2026-12-23
 - Corrigé : les comptes de paiement et les notes pouvaient être remplacés s’ils étaient modifiés avant d’être reçus. L’appli attend maintenant de les avoir.
 

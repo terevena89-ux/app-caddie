@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.3";
+const VERSION = "0.1.4";
 const NOM_APPLI = "app-caddie";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
